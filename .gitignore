@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+devdata/
+shots/
+dist/
+app/state.json
+app/pokehub.log
+app/backups/
+app/cache.json
