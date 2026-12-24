@@ -24,8 +24,9 @@ def volume_factor(system_volume, driver):
 
 
 class Sound:
-    def __init__(self, log=print):
+    def __init__(self, log=print, sdl=None):
         self.log = log
+        self.sdl_min = sdl          # app/sdlmin when PokéHub runs on it; None: PySDL2
         self.ok = False
         self.chunks = {}
         self.music = None
@@ -39,8 +40,11 @@ class Sound:
 
     def open(self):
         try:
-            import sdl2
-            from sdl2 import sdlmixer
+            if self.sdl_min is not None:
+                sdl2, sdlmixer = self.sdl_min, self.sdl_min.mixer()
+            else:
+                import sdl2
+                from sdl2 import sdlmixer
         except Exception as e:                  # no SDL_mixer library: silent
             self.log("audio: sin SDL_mixer (%s)" % e)
             return False

@@ -2,17 +2,18 @@
 
 No SDL here: everything is plain Python so it can be tested anywhere.
 """
-import base64
+import binascii
 import colorsys
 import datetime
 import json
 import os
 import re
-import shutil
 import struct
 import time
 import unicodedata
-import xml.etree.ElementTree as ET
+
+# xml.etree and shutil load where they are used: at start they cost time on the R36S and are only needed by the
+# game scan (which runs in its own thread) and by save backups.
 
 DS_LANG_SPANISH = 5
 GBA_EXTS = (".gba",)
@@ -120,11 +121,11 @@ def parse_nds_cached(path, cache):
         if not info:
             return None
         try:
-            return dict(info, icon=base64.b64decode(info["icon"]))
+            return dict(info, icon=binascii.a2b_base64(info["icon"]))
         except (KeyError, TypeError, ValueError):
             pass
     info = parse_nds(path)
-    cache[path] = {"key": key, "info": dict(info, icon=base64.b64encode(info["icon"]).decode()) if info else None}
+    cache[path] = {"key": key, "info": dict(info, icon=binascii.b2a_base64(info["icon"], newline=False).decode()) if info else None}
     cache["_changed"] = True
     return info
 
@@ -252,6 +253,7 @@ def scan_ds(folder, saves_dir=None, cache=None):
 
 def parse_gamelist(path):
     """{file name: {"name", "image"}} from an EmulationStation gamelist.xml."""
+    import xml.etree.ElementTree as ET
     out = {}
     try:
         root = ET.parse(path).getroot()
@@ -444,6 +446,7 @@ def _same_as(folder, files):
 def backup_saves(files, root, key, keep=5, now=None):
     """Copies the save files into root/key/<date>/, unless the newest backup already holds the same bytes.
     Keeps the newest `keep`. Returns the new folder, or None."""
+    import shutil
     files = [f for f in files if os.path.isfile(f)]
     if not files:
         return None
@@ -712,8 +715,9 @@ BOOT_PATH_KEY, BOOT_CMD_KEY = "global.bootgame.path", "global.bootgame.cmd"
 
 
 def boot_command(port_sh):
-    return ('/usr/bin/runemu.sh %s -Pports --core=portmaster --emulator=portmaster '
-            '--controllers="%%CONTROLLERSCONFIG%%"' % port_sh)
+    """EmulationStation runs this at start. Straight to the port script, not through runemu.sh (1-2 s at every
+    start); PokeHub.sh --boot does the little runemu.sh did that matters to PokéHub (the close shortcut)."""
+    return "/usr/bin/bash %s --boot" % port_sh
 
 
 def boot_enabled(cfg, port_sh):

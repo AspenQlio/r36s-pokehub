@@ -20,8 +20,18 @@ sys.path.insert(0, os.path.join(APP_DIR, "vendor"))
 if "PYSDL2_DLL_PATH" not in os.environ and os.path.exists("/usr/lib/libSDL2-2.0.so.0"):
     os.environ["PYSDL2_DLL_PATH"] = "/usr/lib"
 
-import sdl2  # noqa: E402
-from sdl2 import sdlimage, sdlttf  # noqa: E402
+# sdlmin binds only the SDL functions PokéHub uses (PySDL2 took about 2 s to import on the R36S). If it cannot
+# load, the full PySDL2 in app/vendor does the same job. POKEHUB_SDL=pysdl2 forces PySDL2.
+SDL_NOTE = ""
+try:
+    if os.environ.get("POKEHUB_SDL") == "pysdl2":
+        raise ImportError("POKEHUB_SDL=pysdl2")
+    import sdlmin as sdl2  # noqa: E402
+    sdlimage = sdlttf = sdl2
+except Exception as _e:  # noqa: BLE001
+    SDL_NOTE = "sdlmin no cargó (%s): uso PySDL2" % _e
+    import sdl2  # noqa: E402
+    from sdl2 import sdlimage, sdlttf  # noqa: E402
 
 import library  # noqa: E402
 import sound  # noqa: E402
@@ -1308,9 +1318,11 @@ def log_system(ren):
         flags.append("software")
     if info.flags & sdl2.SDL_RENDERER_PRESENTVSYNC:
         flags.append("vsync")
-    log("SDL %d.%d.%d, video %s, renderer %s (%s), python %s" % (
-        v.major, v.minor, v.patch, drv.decode() if drv else "?", info.name.decode(), ",".join(flags),
-        sys.version.split()[0]))
+    log("SDL %d.%d.%d (%s), video %s, renderer %s (%s), python %s" % (
+        v.major, v.minor, v.patch, "PySDL2" if SDL_NOTE else "sdlmin", drv.decode() if drv else "?",
+        info.name.decode(), ",".join(flags), sys.version.split()[0]))
+    if SDL_NOTE:
+        log(SDL_NOTE)
     n = sdl2.SDL_NumJoysticks()
     log("mandos: %d" % n)
     for i in range(n):
@@ -1499,11 +1511,14 @@ def run():
     last_clock = ""
     first_frame = True
     logged_buttons = 0
-    snd = sound.Sound(log)
+    snd = sound.Sound(log, sdl=None if SDL_NOTE else sdl2)
     vol_check, vol_seen = 0, None
+
+    drawn_at = [0.0]
 
     def render():
         hub.draw(gx)
+        drawn_at[0] = time.time()
         sdl2.SDL_RenderPresent(ren)
 
     while code is None:
@@ -1526,7 +1541,8 @@ def run():
             if first_frame:
                 first_frame = False
                 now = time.time()
-                marks.append(("primer dibujo", now))
+                marks.append(("primer dibujo", drawn_at[0]))   # building the screen (text, covers)
+                marks.append(("mostrar", now))                  # SDL_RenderPresent: the GPU puts it on screen
                 log("primera pantalla a los %d ms" % ((now - T0) * 1000))
                 log(phase_text(start_times(), marks, t_hub - t_wait))
                 if not os.environ.get("POKEHUB_MUTE"):     # after the first screen: opening audio takes a moment

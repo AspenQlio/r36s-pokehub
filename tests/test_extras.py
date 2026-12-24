@@ -33,9 +33,8 @@ class BootTests(unittest.TestCase):
         for p in (self.cfg, self.cfg + ".backup"):
             kv = library.read_kv_cfg(p)
             self.assertEqual(kv["global.bootgame.path"], PORT)
-            self.assertEqual(kv["global.bootgame.cmd"],
-                             '/usr/bin/runemu.sh /storage/roms/ports/PokeHub.sh -Pports --core=portmaster '
-                             '--emulator=portmaster --controllers="%CONTROLLERSCONFIG%"')
+            # straight to the port script: runemu.sh took 1-2 s of every start (see PokeHub.sh --boot)
+            self.assertEqual(kv["global.bootgame.cmd"], "/usr/bin/bash /storage/roms/ports/PokeHub.sh --boot")
             self.assertIn("# ArchR\ngba.core=mgba\nsystem.language=es_ES\n", self.read(p))
 
     def test_off_removes_the_keys(self):
@@ -314,3 +313,47 @@ class VolumeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BootScriptTests(unittest.TestCase):
+    """PokeHub.sh --boot: what EmulationStation runs at start, without runemu.sh."""
+
+    def run_sh(self, *args):
+        import subprocess
+        import tempfile
+        d = tempfile.mkdtemp()
+        self.addCleanup(__import__("shutil").rmtree, d, True)
+        root = os.path.join(os.path.dirname(__file__), "..")
+        ports = os.path.join(d, "ports")
+        os.makedirs(os.path.join(ports, "pokehub"))
+        with open(os.path.join(root, "PokeHub.sh")) as f, open(os.path.join(ports, "PokeHub.sh"), "w") as g:
+            g.write(f.read())
+        stub = os.path.join(d, "fakepython")
+        with open(stub, "w") as f:      # records what the hub would have seen, then "leaves to EmulationStation"
+            f.write('#!/bin/bash\necho "profile=${FROM_PROFILE:-no} kill=$(cat %s 2>/dev/null || echo none)" '
+                    '>> %s\nexit 0\n' % (os.path.join(d, "kill"), os.path.join(d, "seen")))
+        os.chmod(stub, 0o755)
+        with open(os.path.join(d, "profile"), "w") as f:
+            f.write("export FROM_PROFILE=yes\n")
+        with open(os.path.join(d, "kill"), "w") as f:
+            f.write("retroarch\n")
+        env = dict(os.environ, POKEHUB_PYTHON=stub, POKEHUB_PROFILE=os.path.join(d, "profile"),
+                   POKEHUB_KILL_FILE=os.path.join(d, "kill"), POKEHUB_LAUNCH=os.path.join(d, "launch.json"),
+                   POKEHUB_ENDED=os.path.join(d, "ended"))
+        env.pop("FROM_PROFILE", None)
+        r = subprocess.run(["/bin/bash", os.path.join(ports, "PokeHub.sh")] + list(args), env=env, timeout=30)
+        read = lambda n: open(os.path.join(d, n)).read() if os.path.exists(os.path.join(d, n)) else None  # noqa
+        return r.returncode, read("seen"), read("kill"), read(os.path.join("ports", "pokehub", "pokehub.log"))
+
+    def test_boot_loads_the_profile_and_handles_the_close_shortcut_like_runemu(self):
+        rc, seen, kill, log = self.run_sh("--boot")
+        self.assertEqual(rc, 0)
+        self.assertEqual(seen, "profile=yes kill=none\n")   # no close-shortcut target while PokéHub is open
+        self.assertEqual(kill, "emulationstation\n")       # and EmulationStation's once it closes
+        self.assertIn("encendido directo", log)
+
+    def test_without_boot_nothing_changes(self):
+        rc, seen, kill, log = self.run_sh()
+        self.assertEqual(seen, "profile=no kill=retroarch\n")
+        self.assertEqual(kill, "retroarch\n")
+        self.assertNotIn("encendido directo", log)

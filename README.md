@@ -23,8 +23,9 @@ abre desde **Ports** o directamente al encender.
 - ROMs de GBA en `roms/gba/`. Las portadas se toman del `gamelist.xml` de
   EmulationStation o de `roms/gba/images/`.
 
-Python 3 y SDL2 (ttf, image y mixer) ya vienen en ArchR. PySDL2 va incluido en
-`app/vendor/`.
+Python 3 y SDL2 (ttf, image y mixer) ya vienen en ArchR. PokéHub usa
+`app/sdlmin.py`, que carga solo las funciones de SDL que necesita. Si falla, usa
+PySDL2, que va incluido en `app/vendor/`.
 
 ## Instalación
 
@@ -100,6 +101,9 @@ GPU. Si vuelve a fallar, regresa a EmulationStation.
 mandos, los botones pulsados, el volumen, los errores y una línea
 `arranque (ms)` con el tiempo de cada fase del inicio.
 
+Al encender la consola, EmulationStation abre `PokeHub.sh --boot` directamente,
+sin pasar por `runemu.sh`.
+
 ## Variables
 
 Sirven para probar en otro equipo. En la consola no hace falta definir
@@ -115,6 +119,7 @@ ninguna.
 | `POKEHUB_BACKUPS` | Copias de partidas | `pokehub/backups` |
 | `POKEHUB_RENDER` | `software` para dibujar sin GPU | GPU |
 | `POKEHUB_MUTE` | Sin sonido | Sin valor |
+| `POKEHUB_SDL` | `pysdl2` para usar PySDL2 en vez de `sdlmin` | `sdlmin` |
 | `POKEHUB_PYFLAGS` | Opciones de python en `PokeHub.sh` | `-S` |
 | `POKEHUB_BATTERY` | Simula el porcentaje de batería | Lee `/sys/class/power_supply` |
 
