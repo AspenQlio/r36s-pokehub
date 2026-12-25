@@ -715,9 +715,11 @@ BOOT_PATH_KEY, BOOT_CMD_KEY = "global.bootgame.path", "global.bootgame.cmd"
 
 
 def boot_command(port_sh):
-    """EmulationStation runs this at start. Straight to the port script, not through runemu.sh (1-2 s at every
-    start); PokeHub.sh --boot does the little runemu.sh did that matters to PokéHub (the close shortcut)."""
-    return "/usr/bin/bash %s --boot" % port_sh
+    """EmulationStation runs this at start. It has to go through runemu.sh: what runemu.sh sets up (GPU in
+    performance mode, high priority, background services paused) is inherited by the DS games PokéHub opens.
+    Skipping it (2026-12-24) left DS games slow and GBA games not opening."""
+    return ('/usr/bin/runemu.sh %s -Pports --core=portmaster --emulator=portmaster '
+            '--controllers="%%CONTROLLERSCONFIG%%"' % port_sh)
 
 
 def boot_enabled(cfg, port_sh):

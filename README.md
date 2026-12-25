@@ -101,9 +101,6 @@ GPU. Si vuelve a fallar, regresa a EmulationStation.
 mandos, los botones pulsados, el volumen, los errores y una línea
 `arranque (ms)` con el tiempo de cada fase del inicio.
 
-Al encender la consola, EmulationStation abre `PokeHub.sh --boot` directamente,
-sin pasar por `runemu.sh`.
-
 ## Variables
 
 Sirven para probar en otro equipo. En la consola no hace falta definir

@@ -7,11 +7,6 @@ LOG="$APP/pokehub.log"
 LAUNCH="${POKEHUB_LAUNCH:-/tmp/pokehub-launch.json}"
 KILL_FILE="${POKEHUB_KILL_FILE:-/tmp/.process-kill-data}"
 ENDED="${POKEHUB_ENDED:-/tmp/pokehub-ended}"   # when the game ended: the hub adds it to the play time
-# --boot (EmulationStation at start, without runemu.sh): first the environment runemu.sh gave PokéHub and, through
-# it, the games.
-if [ "${1:-}" = "--boot" ] && [ -f "${POKEHUB_PROFILE:-/etc/profile}" ]; then
-  . "${POKEHUB_PROFILE:-/etc/profile}" >/dev/null 2>&1
-fi
 
 # ArchR corre la interfaz en sway (Wayland); la GPU (libmali) solo da OpenGL ES.
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/var/run/0-runtime-dir}"
@@ -29,14 +24,6 @@ for f in /usr/config/SDL-GameControllerDB/gamecontrollerdb.txt \
 done
 
 echo "=== $(date) ===" > "$LOG"
-# --boot: EmulationStation runs this at start without runemu.sh. Like runemu.sh, no close-shortcut target while
-# PokéHub is open, and "emulationstation" once it closes.
-BOOT=0
-if [ "${1:-}" = "--boot" ]; then
-  BOOT=1
-  rm -f "$KILL_FILE"
-  echo "[sh] encendido directo (sin runemu.sh)" >> "$LOG"
-fi
 SOFT_TRIED=0
 while true; do
   rm -f "$LAUNCH"
@@ -73,5 +60,3 @@ while true; do
   date +%s > "$ENDED"
   if [ "$HAD_KILL" = 1 ]; then printf '%s\n' "$KILL_BEFORE" > "$KILL_FILE"; else rm -f "$KILL_FILE"; fi
 done
-[ "$BOOT" = 1 ] && printf 'emulationstation\n' > "$KILL_FILE"
-exit 0
