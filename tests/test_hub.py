@@ -387,6 +387,16 @@ class ResumeTests(HubBase):
         self.assertEqual(hub.screen, "list")
         self.assertFalse(os.path.exists(os.environ["POKEHUB_LAUNCH"]))
 
+    def test_options_and_cancel_item(self):
+        hub = self.ph.Hub()
+        self.assertEqual([l for _, l in hub.resume_items()], ["Continuar", "Menú del juego", "Cancelar"])
+        hub.action("a")
+        hub.action("up")                       # wraps to "Cancelar"
+        self.assertIsNone(hub.action("a"))
+        self.assertEqual(hub.screen, "list")
+        self.assertFalse(os.path.exists(os.environ["POKEHUB_LAUNCH"]))
+        self.assertEqual(len(os.listdir(self.states)), 3)
+
     def test_gba_uses_retroarch_states(self):
         gstates = os.path.join(self.tmp.name, "savestates", "gba")
         os.makedirs(gstates)
@@ -397,7 +407,7 @@ class ResumeTests(HubBase):
         self.assertEqual(hub.current().name, "Pokémon Rubí")
         hub.action("a")
         self.assertEqual(hub.screen, "resume")
-        hub.action("up")                       # wraps to "Menú del juego"
+        hub.action("down")                     # "Menú del juego"
         self.assertEqual(hub.action("a"), self.ph.EXIT_LAUNCH)
         self.assertEqual(os.listdir(gstates).count("Pokemon Rubi 2.state.auto"), 1)
         self.assertFalse(os.path.exists(os.path.join(gstates, "Pokemon Rubi.state.auto")))

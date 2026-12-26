@@ -635,7 +635,7 @@ class Hub:
         return library.auto_state_files(g.system, g.path, self.states_dir(g), g.code, g.hack)
 
     def resume_items(self):
-        return [("continue", "Continuar donde quedé"), ("menu", "Menú del juego")]
+        return [("continue", "Continuar"), ("menu", "Menú del juego"), ("cancel", "Cancelar")]
 
     def backup_list(self, g):
         return library.list_backups(BACKUPS, library.game_key(g.path))
@@ -902,7 +902,8 @@ class Hub:
         elif a in ("a", "start"):
             g, self.pending = self.pending, None
             self.screen = "list"
-            return self.choose(g, confirmed=True, resume=items[self.resume_sel][0]) if g else None
+            kind = items[self.resume_sel][0]
+            return self.choose(g, confirmed=True, resume=kind) if g and kind != "cancel" else None
         elif a == "b":
             self.pending, self.screen = None, "list"
         return None
@@ -1290,13 +1291,11 @@ class Hub:
         items = self.resume_items()
         gx.fill(0, 0, W, H, (0, 0, 0), 140)
         x, w = 130, 380
-        h = 96 + len(items) * 44
+        h = 70 + len(items) * 44
         y0 = (H - h) / 2 - 10
         gx.rrect(x, y0, w, h, 16, PANEL2)
         gx.text(gx.fit(self.pending.name, 18, w - 44, True), x + 22, y0 + 16, 18, TEXT, True)
-        gx.text("En el menú del juego puedes elegir Nueva partida", x + 22, y0 + 44, 12, DIM,
-                maxw=w - 44)
-        y = y0 + 74
+        y = y0 + 52
         for i, (kind, label) in enumerate(items):
             sel = i == self.resume_sel
             if sel:
