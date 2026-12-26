@@ -81,6 +81,10 @@ Acepta `--boot`, `--no-boot`, `--es-mgba` y `--uninstall`. Con
 
 - **Copias de la partida**: antes de abrir un juego guarda una copia de la
   partida si cambió, y mantiene las 5 últimas. Se restauran desde Opciones.
+- **Continuar o menú del juego**: si el emulador tiene un auto-save del juego,
+  pregunta si seguir donde quedaste o abrir en el menú del propio juego
+  (Continuar / Nueva partida). Con "Menú del juego" el auto-save se aparta a
+  `pokehub-aparte/` dentro de la carpeta de estados; la partida guardada no se toca.
 - **Tiempo jugado y última partida** en la lista y en la tarjeta del juego.
 - **Batería baja** (15 % o menos sin cargador): pide confirmación antes de
   abrir un juego.
@@ -114,6 +118,8 @@ ninguna.
 | `POKEHUB_SYSTEM_CFG` | `system.cfg` de ArchR | `/storage/.config/system/configs/system.cfg` |
 | `POKEHUB_STATE` | Estado de PokéHub (orden, favoritos, tiempos) | `pokehub/state.json` |
 | `POKEHUB_BACKUPS` | Copias de partidas | `pokehub/backups` |
+| `POKEHUB_DS_STATES` | Auto-saves de FullDex | `$POKEHUB_FULLDEX/states` |
+| `POKEHUB_GBA_STATES` | Auto-saves de RetroArch | `$POKEHUB_ROMS/savestates/gba` |
 | `POKEHUB_RENDER` | `software` para dibujar sin GPU | GPU |
 | `POKEHUB_MUTE` | Sin sonido | Sin valor |
 | `POKEHUB_SDL` | `pysdl2` para usar PySDL2 en vez de `sdlmin` | `sdlmin` |
