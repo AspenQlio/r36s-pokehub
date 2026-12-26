@@ -48,6 +48,7 @@ DS_DIR = os.environ.get("POKEHUB_DS_DIR", os.path.join(FULLDEX_DIR, "roms"))
 DS_SAVES = os.environ.get("POKEHUB_DS_SAVES", os.path.join(FULLDEX_DIR, "saves"))
 GBA_DIR = os.environ.get("POKEHUB_GBA_DIR", os.path.join(ROMS, "gba"))
 DS_STATES = os.environ.get("POKEHUB_DS_STATES", os.path.join(FULLDEX_DIR, "states"))
+NDS_DIR = os.environ.get("POKEHUB_NDS_DIR", os.path.join(ROMS, "nds"))   # DraStic's saves
 GBA_STATES = os.environ.get("POKEHUB_GBA_STATES", os.path.join(ROMS, "savestates", "gba"))
 ASIDE_DIR = "pokehub-aparte"           # inside each states folder: the auto-save set aside by "Menú del juego"
 FULLDEX_CFG = os.environ.get("POKEHUB_FULLDEX_CFG", os.path.join(FULLDEX_DIR, "settings.cfg"))
@@ -436,6 +437,9 @@ def sane_state(st):
         v = st.get(k)
         if isinstance(v, dict):
             out[k] = {p: int(t) for p, t in v.items() if isinstance(p, str) and isinstance(t, (int, float))}
+    v = st.get("ds_emulator")
+    if isinstance(v, dict):
+        out["ds_emulator"] = {p: e for p, e in v.items() if isinstance(p, str) and e in library.DS_EMULATORS}
     for k in ("favorites", "hidden"):
         v = st.get(k)
         if isinstance(v, list):
@@ -600,16 +604,25 @@ class Hub:
             self.top[t] = self.sel[t] - ROWS + 1
         self.top[t] = max(0, min(self.top[t], max(0, n - ROWS)))
 
+    def ds_emulator(self, g):
+        return self.state.get("ds_emulator", {}).get(g.path, "fulldex") if g.system == "ds" else None
+
     def launch_command(self, g):
         if g.system == "ds":
+            if self.ds_emulator(g) == "drastic":
+                return library.drastic_command(g.path)
             return library.ds_command(FULLDEX_DIR, g.path)
         return library.gba_command(g.path)
 
     def emu_label(self, g):
-        return "FullDex" if g.system == "ds" else "mGBA"
+        if g.system == "ds":
+            return "DraStic" if self.ds_emulator(g) == "drastic" else "FullDex"
+        return "mGBA"
 
     def save_paths(self, g):
         if g.system == "ds":
+            if self.ds_emulator(g) == "drastic":
+                return library.drastic_save_paths(g.path, NDS_DIR)
             return library.ds_save_paths(DS_SAVES, g.path, g.code, g.hack)
         return library.gba_save_paths(g.path)
 
@@ -617,6 +630,8 @@ class Hub:
         return DS_STATES if g.system == "ds" else GBA_STATES
 
     def auto_states(self, g):
+        if self.ds_emulator(g) == "drastic":
+            return []                  # DraStic loads no state by itself
         return library.auto_state_files(g.system, g.path, self.states_dir(g), g.code, g.hack)
 
     def resume_items(self):
@@ -784,6 +799,8 @@ class Hub:
         items.append(("backups", "Copias de la partida", "%d" % n if n else "Ninguna"))
         items.append(("backup_now", "Respaldar ahora", ""))
         items.append(("hide", "Ocultar juego", "Sí" if self.is_hidden(g) else "No"))
+        if g.system == "ds":
+            items.append(("emu", "Emulador", self.emu_label(g)))
         return items
 
     def act_menu(self, a):
@@ -821,6 +838,15 @@ class Hub:
                 self.flash("Copia guardada ✓" if made else "La última copia ya es igual")
             except OSError as e:
                 self.flash("No se pudo copiar: %s" % e.strerror)
+        elif kind == "emu":
+            emus = self.state.setdefault("ds_emulator", {})
+            new = "fulldex" if self.ds_emulator(g) == "drastic" else "drastic"
+            if new == "fulldex":
+                emus.pop(g.path, None)
+            else:
+                emus[g.path] = new
+            self.save_state()
+            self.flash("Abre con %s (cada emulador tiene su propia partida)" % self.emu_label(g), 2.8)
         elif kind == "hide":
             on = self.toggle_list("hidden", g)
             self.reload_keep()
@@ -882,7 +908,7 @@ class Hub:
         return None
 
     def choose(self, g, confirmed=False, resume=None):
-        if g.system == "ds" and not os.path.exists(os.path.join(FULLDEX_DIR, "pokemon-ds-wide")):
+        if self.ds_emulator(g) == "fulldex" and not os.path.exists(os.path.join(FULLDEX_DIR, "pokemon-ds-wide")):
             self.flash("Falta FullDex en roms/ports/fulldex", 3)
             return None
         if not confirmed:

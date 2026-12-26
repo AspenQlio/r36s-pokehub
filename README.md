@@ -85,6 +85,10 @@ Acepta `--boot`, `--no-boot`, `--es-mgba` y `--uninstall`. Con
   pregunta si seguir donde quedaste o abrir en el menú del propio juego
   (Continuar / Nueva partida). Con "Menú del juego" el auto-save se aparta a
   `pokehub-aparte/` dentro de la carpeta de estados; la partida guardada no se toca.
+- **Emulador de DS por juego** (X → Emulador): FullDex o DraStic. FullDex no
+  trae datos para HeartGold/SoulSilver y sus hacks (Sacred Gold) van lentos;
+  DraStic los mueve a velocidad completa. Cada emulador guarda su propia
+  partida (DraStic en `roms/nds/<juego>.dsv`).
 - **Tiempo jugado y última partida** en la lista y en la tarjeta del juego.
 - **Batería baja** (15 % o menos sin cargador): pide confirmación antes de
   abrir un juego.

@@ -538,3 +538,57 @@ class ReadButtonsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DsEmulatorTests(HubBase):
+    """X menu → Emulador switches a DS game between FullDex and DraStic (ArchR's runemu.sh)."""
+
+    def open_emu_item(self, hub):
+        hub.action("x")
+        kinds = [k for k, _, _ in hub.menu_items(hub.menu_game)]
+        hub.menu_sel = kinds.index("emu")
+
+    def test_switch_to_drastic_and_back(self):
+        hub = self.ph.Hub()
+        g = hub.current()
+        self.open_emu_item(hub)
+        hub.action("a")
+        self.assertEqual(hub.emu_label(g), "DraStic")
+        hub.action("b")
+        self.assertEqual(hub.action("a"), self.ph.EXIT_LAUNCH)
+        with open(os.environ["POKEHUB_LAUNCH"]) as f:
+            argv = json.load(f)["argv"]
+        self.assertEqual(argv[:2], ["/usr/bin/runemu.sh", g.path])
+        self.assertIn("-Pnds", argv)
+        self.assertIn("--emulator=drastic", argv)
+        # remembered across starts; switching back removes the entry
+        hub = self.ph.Hub()
+        hub.select_path(g.path)
+        self.assertEqual(hub.emu_label(hub.current()), "DraStic")
+        self.open_emu_item(hub)
+        hub.action("a")
+        self.assertEqual(hub.emu_label(hub.current()), "FullDex")
+        self.assertEqual(hub.state.get("ds_emulator"), {})
+
+    def test_gba_has_no_emulator_item(self):
+        hub = self.ph.Hub()
+        hub.action("r")
+        hub.action("x")
+        self.assertNotIn("emu", [k for k, _, _ in hub.menu_items(hub.menu_game)])
+
+    def test_drastic_save_is_backed_up(self):
+        hub = self.ph.Hub()
+        g = hub.current()
+        hub.state["ds_emulator"] = {g.path: "drastic"}
+        nds = os.path.join(self.tmp.name, "nds")
+        os.makedirs(nds)
+        dsv = os.path.join(nds, os.path.splitext(os.path.basename(g.path))[0] + ".dsv")
+        with open(dsv, "wb") as f:
+            f.write(b"save")
+        self.assertEqual(hub.save_paths(g), [dsv])
+        hub.choose(g)
+        self.assertEqual(len(hub.backup_list(g)), 1)
+
+    def test_bad_values_in_state_are_dropped(self):
+        st = self.ph.sane_state({"ds_emulator": {"/a.nds": "drastic", "/b.nds": "x", 3: "drastic"}})
+        self.assertEqual(st["ds_emulator"], {"/a.nds": "drastic"})

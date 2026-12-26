@@ -638,6 +638,22 @@ def gba_command(rom, emulator=GBA_EMULATOR, core=GBA_CORE, guid=R36S_PAD_GUID):
                      "--controllers=", "-p1index", "0", "-p1guid", guid], "cwd": "/", "env": {}}
 
 
+# DraStic (ArchR's own DS emulator) through runemu.sh, like EmulationStation starts it. FullDex has no function
+# data for HeartGold/SoulSilver, so their hacks (Sacred Gold) run slowly there; DraStic plays them at full speed.
+DS_EMULATORS = ("fulldex", "drastic")
+
+
+def drastic_command(rom, guid=R36S_PAD_GUID):
+    return {"argv": ["/usr/bin/runemu.sh", rom, "-Pnds", "--core=drastic-sa", "--emulator=drastic",
+                     "--controllers=", "-p1index", "0", "-p1guid", guid], "cwd": "/", "env": {}}
+
+
+def drastic_save_paths(rom, nds_dir):
+    """start_drastic.sh links DraStic's save folder to roms/nds: the save is <rom name>.dsv there."""
+    p = os.path.join(nds_dir, os.path.splitext(os.path.basename(rom))[0] + ".dsv")
+    return [p] if os.path.isfile(p) else []
+
+
 # ---------------------------------------------------------------- state
 
 def load_state(path):
