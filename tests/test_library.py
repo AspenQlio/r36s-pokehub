@@ -1,3 +1,4 @@
+import datetime
 import os
 import struct
 import sys
@@ -208,6 +209,17 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(cmd["cwd"], "/storage/roms/ports/fulldex")
         self.assertEqual(cmd["env"]["SDL_RENDER_DRIVER"], "opengles2")
         self.assertEqual(cmd["kill"], "pokemon-ds-wide")
+        self.assertNotIn("SSR_TEST_ARGS", cmd["env"])
+
+    def test_ds_command_measures_when_flag_file_exists(self):
+        with tempfile.TemporaryDirectory() as d:
+            open(os.path.join(d, "pokehub-medir"), "w").close()
+            cmd = library.ds_command(d, "/r/Pokemon - Sacred Gold (ESP).nds", now=datetime.datetime(2026, 12, 26, 15, 4, 5))
+            self.assertEqual(cmd["argv"], ["./pokemon-ds-wide", "--rom", "/r/Pokemon - Sacred Gold (ESP).nds"])
+            csv = os.path.join(d, "medidas", "pokemon-sacred-gold-esp-20261226-150405.csv")
+            self.assertEqual(cmd["env"]["SSR_TEST_ARGS"], "--timing %s --log-sections" % csv)
+            self.assertEqual(cmd["env"]["SSR_EMU_PROF"], "1")
+            self.assertTrue(os.path.isdir(os.path.join(d, "medidas")))
 
     def test_gba_command_matches_emulationstation(self):
         cmd = library.gba_command("/storage/roms/gba/Pokemon Rubi.gba", "retroarch", "mgba",

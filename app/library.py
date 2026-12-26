@@ -616,7 +616,27 @@ def accent_color(data, w, h, pitch, samples=40):
 
 # ---------------------------------------------------------------- launch commands
 
-def ds_command(fulldex_dir, rom):
+MEASURE_FLAG = "pokehub-medir"
+
+
+def measure_args(fulldex_dir, rom, now=None):
+    """With <fulldex>/pokehub-medir present: FullDex writes a per-frame timing CSV to <fulldex>/medidas
+    (SSR_TEST_ARGS is split on spaces, so the file name is a slug)."""
+    if not os.path.exists(os.path.join(fulldex_dir, MEASURE_FLAG)):
+        return {}
+    folder = os.path.join(fulldex_dir, "medidas")
+    try:
+        os.makedirs(folder, exist_ok=True)
+    except OSError:
+        return {}
+    stem = unicodedata.normalize("NFKD", os.path.splitext(os.path.basename(rom))[0])
+    slug = re.sub(r"[^a-z0-9]+", "-", stem.encode("ascii", "ignore").decode().lower()).strip("-") or "juego"
+    stamp = (now or datetime.datetime.now()).strftime("%Y%m%d-%H%M%S")
+    csv = os.path.join(folder, "%s-%s.csv" % (slug, stamp))
+    return {"SSR_TEST_ARGS": "--timing %s --log-sections" % csv, "SSR_EMU_PROF": "1"}
+
+
+def ds_command(fulldex_dir, rom, now=None):
     # FullDex's direct mode needs exactly "--rom <file>" (pc_launcher.cpp: argc == 3); it then quits with the game.
     env = {
         "SDL_VIDEODRIVER": "wayland",
@@ -625,6 +645,7 @@ def ds_command(fulldex_dir, rom):
         "WAYLAND_DISPLAY": os.environ.get("WAYLAND_DISPLAY", "wayland-1"),
         "SSR_PERF": "1",
     }
+    env.update(measure_args(fulldex_dir, rom, now))
     # "kill": what ArchR's Select+Start hotkey closes while it runs (FullDex's game runs as the same program).
     return {"argv": ["./pokemon-ds-wide", "--rom", rom], "cwd": fulldex_dir, "env": env, "kill": "pokemon-ds-wide"}
 
