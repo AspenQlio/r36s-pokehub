@@ -40,7 +40,8 @@ class HubBase(unittest.TestCase):
             "POKEHUB_STATE": os.path.join(d, "state.json"), "POKEHUB_LAUNCH": os.path.join(d, "launch.json"),
             "POKEHUB_ENDED": os.path.join(d, "ended"), "POKEHUB_BACKUPS": os.path.join(d, "backups"),
         })
-        for k in ("POKEHUB_FULLDEX", "POKEHUB_DS_DIR", "POKEHUB_DS_SAVES", "POKEHUB_GBA_DIR", "POKEHUB_FULLDEX_CFG"):
+        for k in ("POKEHUB_FULLDEX", "POKEHUB_DS_DIR", "POKEHUB_DS_SAVES", "POKEHUB_GBA_DIR", "POKEHUB_FULLDEX_CFG",
+                  "POKEHUB_DS_STATES", "POKEHUB_GBA_STATES"):
             os.environ.pop(k, None)
         import pokehub
         self.ph = importlib.reload(pokehub)
@@ -327,6 +328,80 @@ class HubFeatureTests(HubBase):
         h.action("a")
         self.assertEqual(h.screen, "battery")
         h.draw(gx)
+        self.ph.battery = lambda: (80, False)
+        states = os.path.join(self.fd, "states")
+        os.makedirs(states)
+        open(os.path.join(states, "hack-pokemon-edicion-perla-eur.sav.state.auto-1-2"), "w").close()
+        open(os.path.join(states, "pearl-es.sav.state.auto-1-2"), "w").close()
+        open(os.path.join(states, "platinum-es.sav.state.auto-1-2"), "w").close()
+        h = self.ph.Hub()
+        h.action("a")
+        self.assertEqual(h.screen, "resume")
+        h.draw(gx)
+
+
+class ResumeTests(HubBase):
+    """With an auto-save state the hub asks: continue from it, or open at the game's own menu."""
+
+    def setUp(self):
+        super().setUp()
+        self.states = os.path.join(self.fd, "states")
+        os.makedirs(self.states)
+        # Perla (APAS, not a hack) is first in the DS list; FullDex names its state after the save
+        self.files = ["pearl-es.sav.state.auto-0a1b2c3d-67108864", "pearl-es.sav.state.auto-0a1b2c3d-67108864.save"]
+        for n in self.files + ["platinum-es.sav.state.auto-ffff-1"]:
+            with open(os.path.join(self.states, n), "w") as f:
+                f.write(n)
+
+    def launch_argv(self):
+        with open(os.environ["POKEHUB_LAUNCH"]) as f:
+            return json.load(f)["argv"]
+
+    def test_asks_and_continue_keeps_the_state(self):
+        hub = self.ph.Hub()
+        self.assertEqual(hub.current().name, "Pokémon Perla")
+        self.assertIsNone(hub.action("a"))
+        self.assertEqual(hub.screen, "resume")
+        self.assertEqual(hub.action("a"), self.ph.EXIT_LAUNCH)
+        self.assertTrue(self.launch_argv()[2].endswith("Perla (EUR).nds"))
+        self.assertEqual(sorted(os.listdir(self.states)), sorted(self.files + ["platinum-es.sav.state.auto-ffff-1"]))
+
+    def test_game_menu_sets_the_state_aside(self):
+        hub = self.ph.Hub()
+        hub.action("a")
+        hub.action("down")
+        self.assertEqual(hub.action("a"), self.ph.EXIT_LAUNCH)
+        self.assertEqual(os.listdir(self.states).count("platinum-es.sav.state.auto-ffff-1"), 1)
+        self.assertFalse(any(n.startswith("pearl-es") for n in os.listdir(self.states)))
+        aside = os.path.join(self.states, self.ph.ASIDE_DIR, "pokemon-edicion-perla-eur")
+        self.assertEqual(sorted(os.listdir(aside)), sorted(self.files))
+        # a second time there is nothing to ask: it opens straight away
+        hub = self.ph.Hub()
+        self.assertEqual(hub.current().name, "Pokémon Perla")
+        self.assertEqual(hub.action("a"), self.ph.EXIT_LAUNCH)
+
+    def test_b_cancels(self):
+        hub = self.ph.Hub()
+        hub.action("a")
+        self.assertIsNone(hub.action("b"))
+        self.assertEqual(hub.screen, "list")
+        self.assertFalse(os.path.exists(os.environ["POKEHUB_LAUNCH"]))
+
+    def test_gba_uses_retroarch_states(self):
+        gstates = os.path.join(self.tmp.name, "savestates", "gba")
+        os.makedirs(gstates)
+        for n in ("Pokemon Rubi.state.auto", "Pokemon Rubi.state.auto.png", "Pokemon Rubi 2.state.auto"):
+            open(os.path.join(gstates, n), "w").close()
+        hub = self.ph.Hub()
+        hub.action("r")
+        self.assertEqual(hub.current().name, "Pokémon Rubí")
+        hub.action("a")
+        self.assertEqual(hub.screen, "resume")
+        hub.action("up")                       # wraps to "Menú del juego"
+        self.assertEqual(hub.action("a"), self.ph.EXIT_LAUNCH)
+        self.assertEqual(os.listdir(gstates).count("Pokemon Rubi 2.state.auto"), 1)
+        self.assertFalse(os.path.exists(os.path.join(gstates, "Pokemon Rubi.state.auto")))
+        self.assertEqual(self.launch_argv()[0], "/usr/bin/runemu.sh")
 
 
 class RobustnessTests(HubBase):

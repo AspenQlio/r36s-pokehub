@@ -42,4 +42,20 @@ for gl in (main, es_copy):
     ET.parse(gl)  # still valid XML, or the install stops here
     print("gamelist:", gl)
 PY
+# ArchR's tmpfiles.d should make these overlay workdirs; on this card it never did, so /tmp/cores stayed empty
+# and RetroArch (every GBA game) found no emulator. Empty folders, harmless if they are already there.
+for d in cores joypads database assets overlays shaders games; do
+  mkdir -p "$S/.tmp/$d-workdir" && chmod 0777 "$S/.tmp/$d-workdir"
+done
+
+# PokéHub and the DS games it starts run at full CPU and memory speed (runemu.sh reads the per-game governor;
+# the default "ondemand" also slows the memory, and FullDex ran about 3x slower).
+SYS="$S/.config/system/configs/system.cfg"
+for f in "$SYS" "$SYS.backup"; do
+  [ -f "$f" ] || continue
+  grep -q '^ports\["PokeHub.sh"\].cpugovernor=' "$f" && continue
+  [ -z "$(tail -c1 "$f")" ] || echo >> "$f"
+  echo 'ports["PokeHub.sh"].cpugovernor=performance' >> "$f"
+done
+
 echo "installed into $P"

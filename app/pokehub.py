@@ -47,6 +47,9 @@ FULLDEX_DIR = os.environ.get("POKEHUB_FULLDEX", os.path.join(ROMS, "ports", "ful
 DS_DIR = os.environ.get("POKEHUB_DS_DIR", os.path.join(FULLDEX_DIR, "roms"))
 DS_SAVES = os.environ.get("POKEHUB_DS_SAVES", os.path.join(FULLDEX_DIR, "saves"))
 GBA_DIR = os.environ.get("POKEHUB_GBA_DIR", os.path.join(ROMS, "gba"))
+DS_STATES = os.environ.get("POKEHUB_DS_STATES", os.path.join(FULLDEX_DIR, "states"))
+GBA_STATES = os.environ.get("POKEHUB_GBA_STATES", os.path.join(ROMS, "savestates", "gba"))
+ASIDE_DIR = "pokehub-aparte"           # inside each states folder: the auto-save set aside by "Menú del juego"
 FULLDEX_CFG = os.environ.get("POKEHUB_FULLDEX_CFG", os.path.join(FULLDEX_DIR, "settings.cfg"))
 STATE_FILE = os.environ.get("POKEHUB_STATE", os.path.join(APP_DIR, "state.json"))
 CACHE_FILE = os.path.join(os.path.dirname(os.path.abspath(STATE_FILE)), "cache.json")   # what the DS ROMs show
@@ -108,7 +111,7 @@ CARD_X, CARD_Y, CARD_W, CARD_H = 388, 52, 242, 386
 PIC_MAX_W, PIC_MAX_H = 202, 148        # the card's picture box: covers are kept at this size
 SET_ROWS = 7                           # settings rows on screen at once
 # how deep each screen is: going deeper sounds "open", coming back sounds "back"
-DEPTH = {"list": 0, "settings": 1, "menu": 1, "confirm": 1, "battery": 1, "backups": 2, "buttons": 2,
+DEPTH = {"list": 0, "settings": 1, "menu": 1, "confirm": 1, "battery": 1, "resume": 1, "backups": 2, "buttons": 2,
          "poweroff": 2,
          "restore": 3}
 
@@ -458,7 +461,8 @@ class Hub:
             self.tab = "ds"
         self.sel = {t: 0 for t in TABS}
         self.top = {t: 0 for t in TABS}
-        self.screen = "list"           # list | settings | confirm | menu | backups | restore | battery
+        self.screen = "list"           # list | settings | confirm | menu | backups | restore | battery | resume
+        self.resume_sel = 0
         self.set_sel = 0
         self.set_top = 0
         self.exit_sel = 0
@@ -609,6 +613,15 @@ class Hub:
             return library.ds_save_paths(DS_SAVES, g.path, g.code, g.hack)
         return library.gba_save_paths(g.path)
 
+    def states_dir(self, g):
+        return DS_STATES if g.system == "ds" else GBA_STATES
+
+    def auto_states(self, g):
+        return library.auto_state_files(g.system, g.path, self.states_dir(g), g.code, g.hack)
+
+    def resume_items(self):
+        return [("continue", "Continuar donde quedé"), ("menu", "Menú del juego")]
+
     def backup_list(self, g):
         return library.list_backups(BACKUPS, library.game_key(g.path))
 
@@ -633,13 +646,13 @@ class Hub:
     def action(self, a):
         """Handles one button; returns None to keep going, or an exit code. Leaves the sound to play in cue."""
         before = (self.screen, self.tab, self.sel[self.tab], self.set_sel, self.menu_sel, self.bk_sel,
-                  self.toast_until, self.exit_sel)
+                  self.toast_until, self.exit_sel, self.resume_sel)
         code = getattr(self, "act_" + self.screen)(a)
         self.cue = self.pick_cue(before, code)
         return code
 
     def pick_cue(self, before, code):
-        screen, tab, sel, set_sel, menu_sel, bk_sel, toast_until, exit_sel = before
+        screen, tab, sel, set_sel, menu_sel, bk_sel, toast_until, exit_sel, resume_sel = before
         if code == EXIT_LAUNCH:
             return "launch"
         if code is not None:
@@ -650,8 +663,8 @@ class Hub:
             return "tab"
         if self.toast_until != toast_until:
             return "ok"
-        if (self.sel[self.tab], self.set_sel, self.menu_sel, self.bk_sel, self.exit_sel) != \
-                (sel, set_sel, menu_sel, bk_sel, exit_sel):
+        if (self.sel[self.tab], self.set_sel, self.menu_sel, self.bk_sel, self.exit_sel, self.resume_sel) != \
+                (sel, set_sel, menu_sel, bk_sel, exit_sel, resume_sel):
             return "move"
         return None
 
@@ -853,7 +866,22 @@ class Hub:
             self.pending, self.screen = None, "list"
         return None
 
-    def choose(self, g, confirmed=False):
+    def act_resume(self, a):
+        """Continue from the emulator's auto-save, or start at the game's own menu (Continuar / Nueva partida)."""
+        items = self.resume_items()
+        if a == "up":
+            self.resume_sel = (self.resume_sel - 1) % len(items)
+        elif a == "down":
+            self.resume_sel = (self.resume_sel + 1) % len(items)
+        elif a in ("a", "start"):
+            g, self.pending = self.pending, None
+            self.screen = "list"
+            return self.choose(g, confirmed=True, resume=items[self.resume_sel][0]) if g else None
+        elif a == "b":
+            self.pending, self.screen = None, "list"
+        return None
+
+    def choose(self, g, confirmed=False, resume=None):
         if g.system == "ds" and not os.path.exists(os.path.join(FULLDEX_DIR, "pokemon-ds-wide")):
             self.flash("Falta FullDex en roms/ports/fulldex", 3)
             return None
@@ -861,6 +889,19 @@ class Hub:
             pct, charging = battery()
             if pct is not None and pct <= LOW_BATTERY and not charging:
                 self.pending, self.screen = g, "battery"
+                return None
+        if resume is None and self.auto_states(g):
+            self.pending, self.resume_sel, self.screen = g, 0, "resume"
+            return None
+        if resume == "menu":
+            files = self.auto_states(g)
+            try:
+                library.set_aside(files, os.path.join(self.states_dir(g), ASIDE_DIR, library.game_key(g.path)))
+                print("[hub] %s: auto-save apartado (%d archivos), abre en el menú del juego" % (g.name, len(files)),
+                      flush=True)
+            except OSError as e:
+                print("[hub] no se pudo apartar el auto-save de %s: %s" % (g.name, e), flush=True)
+                self.flash("No se pudo apartar el auto-save: %s" % (e.strerror or e), 3)
                 return None
         try:
             library.backup_saves(self.save_paths(g), BACKUPS, library.game_key(g.path), KEEP_BACKUPS)
@@ -916,6 +957,8 @@ class Hub:
             self.dialog(gx, "Batería baja (%s %%)" % (pct if pct is not None else "?"),
                         ["Conecta el cargador o guarda seguido:", "si se apaga, se pierde lo no guardado."],
                         "Jugar igual", "Volver")
+        if self.screen == "resume" and self.pending:
+            self.draw_resume(gx)
         if self.screen in ("confirm", "poweroff"):
             self.draw_exit(gx)
         if self.screen == "poweroff":
@@ -1215,6 +1258,25 @@ class Hub:
                 gx.rrect(x + 27, y + 8, 18, 14, 3, DIM if not sel else TEXT)
                 gx.fill(x + 33, y + 22, 6, 3, DIM if not sel else TEXT)
             gx.text(label, x + 58, y + 6, 16, TEXT if sel else (205, 213, 226), sel)
+            y += 44
+
+    def draw_resume(self, gx):
+        items = self.resume_items()
+        gx.fill(0, 0, W, H, (0, 0, 0), 140)
+        x, w = 130, 380
+        h = 96 + len(items) * 44
+        y0 = (H - h) / 2 - 10
+        gx.rrect(x, y0, w, h, 16, PANEL2)
+        gx.text(gx.fit(self.pending.name, 18, w - 44, True), x + 22, y0 + 16, 18, TEXT, True)
+        gx.text("En el menú del juego puedes elegir Nueva partida", x + 22, y0 + 44, 12, DIM,
+                maxw=w - 44)
+        y = y0 + 74
+        for i, (kind, label) in enumerate(items):
+            sel = i == self.resume_sel
+            if sel:
+                gx.rrect(x + 10, y - 4, w - 20, 40, 9, LINE)
+                gx.rrect(x + 10, y - 4, 4, 40, 2, YELLOW)
+            gx.text(label, x + 30, y + 6, 16, TEXT if sel else (205, 213, 226), sel)
             y += 44
 
     def draw_backups(self, gx):

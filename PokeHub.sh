@@ -24,13 +24,8 @@ for f in /usr/config/SDL-GameControllerDB/gamecontrollerdb.txt \
 done
 
 echo "=== $(date) ===" > "$LOG"
-# RetroArch (GBA) loads its emulators from /tmp/cores, an overlay ArchR mounts at boot: note whether it is there.
-{
-  echo "[sh] /tmp/cores: mgba $([ -f /tmp/cores/mgba_libretro.so ] && echo sí || echo no), $(ls /tmp/cores 2>/dev/null | wc -l) archivos"
-  findmnt -n /tmp/cores 2>&1 || echo "[sh] /tmp/cores no está montado"
-  systemctl --no-pager -n 8 status tmp-cores.mount 2>&1 | tail -n 10
-  ls -la /storage/.tmp 2>&1
-} >> "$LOG"
+# RetroArch (GBA) loads its emulators from /tmp/cores, an overlay ArchR mounts at boot (it needs /storage/.tmp/cores-workdir).
+[ -f /tmp/cores/mgba_libretro.so ] || echo "[sh] aviso: /tmp/cores no tiene mGBA; los juegos de GBA no van a abrir" >> "$LOG"
 SOFT_TRIED=0
 while true; do
   rm -f "$LAUNCH"

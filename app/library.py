@@ -220,6 +220,43 @@ def ds_save_paths(saves_dir, rom, code, is_hack):
     return [os.path.join(saves_dir, n) for n in names if os.path.isfile(os.path.join(saves_dir, n))]
 
 
+def auto_state_files(system, rom, states_dir, code="", is_hack=True):
+    """The emulator's auto-save state for this game: what it loads on start to continue where it was left.
+    FullDex names it after the save (<save>.state.auto-<crc>-<size>, plus .save/.previous), RetroArch after
+    the ROM (<rom>.state.auto, plus .png)."""
+    try:
+        names = os.listdir(states_dir)
+    except OSError:
+        return []
+    stem = os.path.splitext(os.path.basename(rom))[0]
+    if system == "ds":
+        saves = [hack_save_name(rom)]
+        if not is_hack and code in KNOWN_DS_SAVES:
+            saves.append(KNOWN_DS_SAVES[code])
+        saves.append(stem + ".sav")
+        prefixes = tuple(s + ".state.auto" for s in saves)
+    else:
+        prefixes = (stem + ".state.auto",)
+    return sorted(os.path.join(states_dir, n) for n in names
+                  if n.startswith(prefixes) and os.path.isfile(os.path.join(states_dir, n)))
+
+
+def set_aside(files, folder):
+    """Moves the files into folder, which keeps only the last set-aside (an earlier one there is removed).
+    The emulator then finds no auto-save state and starts at the game's own title menu."""
+    os.makedirs(folder, exist_ok=True)
+    for n in os.listdir(folder):
+        p = os.path.join(folder, n)
+        if os.path.isfile(p):
+            os.remove(p)
+    moved = []
+    for f in files:
+        dest = os.path.join(folder, os.path.basename(f))
+        os.replace(f, dest)
+        moved.append(dest)
+    return moved
+
+
 def ds_has_save(saves_dir, rom, code, is_hack):
     return bool(ds_save_paths(saves_dir, rom, code, is_hack))
 
