@@ -217,9 +217,9 @@ class CommandTests(unittest.TestCase):
             cmd = library.ds_command(d, "/r/Pokemon - Sacred Gold (ESP).nds", now=datetime.datetime(2026, 12, 26, 15, 4, 5))
             self.assertEqual(cmd["argv"], ["./pokemon-ds-wide", "--rom", "/r/Pokemon - Sacred Gold (ESP).nds"])
             csv = os.path.join(d, "medidas", "pokemon-sacred-gold-esp-20261226-150405.csv")
-            self.assertEqual(cmd["env"]["SSR_TEST_ARGS"], "--timing %s --log-sections" % csv)
+            self.assertEqual(cmd["env"]["SSR_TEST_ARGS"], "--timing %s" % csv)
             self.assertEqual(cmd["env"]["SSR_SAMPLE"], csv[:-len(".csv")] + ".muestras")
-            self.assertEqual(cmd["env"]["SSR_EMU_PROF"], "1")
+            self.assertNotIn("SSR_EMU_PROF", cmd["env"])
             self.assertTrue(os.path.isdir(os.path.join(d, "medidas")))
 
     def test_gba_command_matches_emulationstation(self):

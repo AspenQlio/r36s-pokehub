@@ -620,8 +620,10 @@ MEASURE_FLAG = "pokehub-medir"
 
 
 def measure_args(fulldex_dir, rom, now=None):
-    """With <fulldex>/pokehub-medir present: FullDex writes a per-frame timing CSV to <fulldex>/medidas
-    (SSR_TEST_ARGS is split on spaces, so the file name is a slug)."""
+    """With <fulldex>/pokehub-medir present: FullDex writes a per-frame timing CSV and a sampling profile
+    (SSR_SAMPLE) to <fulldex>/medidas (SSR_TEST_ARGS is split on spaces, so the file name is a slug).
+    Not SSR_EMU_PROF nor --log-sections: the first reads the clock some 45000 times a frame (+28% on a
+    PC, more on the console) and the second writes a log line every frame; both slowed the game measured."""
     if not os.path.exists(os.path.join(fulldex_dir, MEASURE_FLAG)):
         return {}
     folder = os.path.join(fulldex_dir, "medidas")
@@ -633,8 +635,7 @@ def measure_args(fulldex_dir, rom, now=None):
     slug = re.sub(r"[^a-z0-9]+", "-", stem.encode("ascii", "ignore").decode().lower()).strip("-") or "juego"
     stamp = (now or datetime.datetime.now()).strftime("%Y%m%d-%H%M%S")
     csv = os.path.join(folder, "%s-%s.csv" % (slug, stamp))
-    return {"SSR_TEST_ARGS": "--timing %s --log-sections" % csv, "SSR_EMU_PROF": "1",
-            "SSR_SAMPLE": csv[:-len(".csv")] + ".muestras"}
+    return {"SSR_TEST_ARGS": "--timing %s" % csv, "SSR_SAMPLE": csv[:-len(".csv")] + ".muestras"}
 
 
 def ds_command(fulldex_dir, rom, now=None):
