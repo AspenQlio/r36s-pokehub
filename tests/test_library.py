@@ -218,6 +218,7 @@ class CommandTests(unittest.TestCase):
             self.assertEqual(cmd["argv"], ["./pokemon-ds-wide", "--rom", "/r/Pokemon - Sacred Gold (ESP).nds"])
             csv = os.path.join(d, "medidas", "pokemon-sacred-gold-esp-20261226-150405.csv")
             self.assertEqual(cmd["env"]["SSR_TEST_ARGS"], "--timing %s --log-sections" % csv)
+            self.assertEqual(cmd["env"]["SSR_SAMPLE"], csv[:-len(".csv")] + ".muestras")
             self.assertEqual(cmd["env"]["SSR_EMU_PROF"], "1")
             self.assertTrue(os.path.isdir(os.path.join(d, "medidas")))
 

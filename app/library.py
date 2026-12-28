@@ -633,7 +633,8 @@ def measure_args(fulldex_dir, rom, now=None):
     slug = re.sub(r"[^a-z0-9]+", "-", stem.encode("ascii", "ignore").decode().lower()).strip("-") or "juego"
     stamp = (now or datetime.datetime.now()).strftime("%Y%m%d-%H%M%S")
     csv = os.path.join(folder, "%s-%s.csv" % (slug, stamp))
-    return {"SSR_TEST_ARGS": "--timing %s --log-sections" % csv, "SSR_EMU_PROF": "1"}
+    return {"SSR_TEST_ARGS": "--timing %s --log-sections" % csv, "SSR_EMU_PROF": "1",
+            "SSR_SAMPLE": csv[:-len(".csv")] + ".muestras"}
 
 
 def ds_command(fulldex_dir, rom, now=None):
