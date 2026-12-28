@@ -26,6 +26,12 @@ done
 echo "=== $(date) ===" > "$LOG"
 # RetroArch (GBA) loads its emulators from /tmp/cores, an overlay ArchR mounts at boot (it needs /storage/.tmp/cores-workdir).
 [ -f /tmp/cores/mgba_libretro.so ] || echo "[sh] aviso: /tmp/cores no tiene mGBA; los juegos de GBA no van a abrir" >> "$LOG"
+# Audio: ArchR's volume script sets the sink volume but never unmutes it, and WirePlumber restores the mute at every
+# boot: a sink left muted stays silent for every game. Logged first (mute, volume, speaker/headphone path), then unmuted.
+if command -v pactl >/dev/null 2>&1; then
+  echo "[sh] audio: $(pactl get-sink-mute @DEFAULT_SINK@ 2>&1); $(pactl get-sink-volume @DEFAULT_SINK@ 2>&1 | head -1 | tr -s ' ' | cut -c1-80); ruta $(amixer -c 0 cget name='Playback Path' 2>/dev/null | grep ': values' | tr -s ' '); $(grep -E '^audio\.(device|volume)=' /storage/.config/system/configs/system.cfg 2>/dev/null | tr '\n' ' ')" >> "$LOG"
+  pactl set-sink-mute @DEFAULT_SINK@ 0 >> "$LOG" 2>&1
+fi
 SOFT_TRIED=0
 while true; do
   rm -f "$LAUNCH"
